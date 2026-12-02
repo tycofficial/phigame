@@ -146,10 +146,11 @@ function hitEffect(event) {
 }
 function simulate(dt) {
   engine.step(dt);
-  for (const event of engine.drainEvents()) {
+  for (const event of engine.events) {
     if (event.type !== 'hold-end') hitEffect(event);
     if (event.type === 'hold-start') holdGlow = 0;
   }
+  engine.events.length = 0;
   for (let i = particles.length - 1; i >= 0; i--) {
     const p = particles[i]; p.age += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 140 * dt;
     if (p.age > 0.45) particles.splice(i, 1);

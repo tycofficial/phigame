@@ -192,10 +192,17 @@ export class Engine {
       this.trailClock -= 1 / 60;
       this.trail.push({ x: this.ball.x, y: this.ball.y, t: this.time });
     }
-    this.trail = this.trail.filter(p => this.time - p.t < 0.28);
+    while (this.trail.length && this.time - this.trail[0].t >= 0.28) this.trail.shift();
     if (this.generate) {
-      this.notes = this.notes.filter(n => n.y + n.length > this.camera - 170 && (!n.dead || this.ball.hold?.note === n));
-      this.rows = this.rows.filter(row => row.y > this.camera - 200);
+      let kept = 0;
+      for (let i = 0; i < this.notes.length; i++) {
+        const note = this.notes[i];
+        if (note.y + note.length <= this.camera - 170 || (note.dead && this.ball.hold?.note !== note)) continue;
+        if (kept !== i) this.notes[kept] = note;
+        kept++;
+      }
+      this.notes.length = kept;
+      while (this.rows.length && this.rows[0].y <= this.camera - 200) this.rows.shift();
       this.ensureWorld();
     }
   }
