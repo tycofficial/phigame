@@ -17,6 +17,7 @@ try {
 const engine = new Engine({ mode: config.mode });
 let paused = false, loaded = false, hidden = document.hidden, wasPausedBeforeDialog = false;
 let cssWidth = 480, cssHeight = 800, scale = 1, dpr = 1;
+let frameHandle = null;
 let previousFrame = 0, accumulator = 0, hudTime = 0, toastTimer;
 const images = {}, sprites = {}, particles = [], flashes = [];
 const fxFrames = [];
@@ -253,18 +254,24 @@ function updateHud() {
   $('velocity').textContent = Math.round(engine.speed);
   $('holdLabel').hidden = !engine.ball.hold;
 }
+function syncFrameLoop() {
+  if (loaded && !paused && !hidden) {
+    if (frameHandle === null) frameHandle = requestAnimationFrame(frame);
+  } else if (frameHandle !== null) {
+    cancelAnimationFrame(frameHandle);
+    frameHandle = null;
+  }
+}
 function frame(time) {
-  requestAnimationFrame(frame);
+  frameHandle = null;
   const delta = previousFrame ? Math.min((time - previousFrame) / 1000, 0.05) : 0;
   previousFrame = time;
-  if (!loaded || hidden) return;
-  if (!paused) {
-    accumulator += delta * config.speed;
-    while (accumulator >= STEP) { simulate(STEP); accumulator -= STEP; }
-    draw(accumulator / STEP);
-    hudTime += delta;
-    if (hudTime >= 0.1) { hudTime = 0; updateHud(); }
-  }
+  accumulator += delta * config.speed;
+  while (accumulator >= STEP) { simulate(STEP); accumulator -= STEP; }
+  draw(accumulator / STEP);
+  hudTime += delta;
+  if (hudTime >= 0.1) { hudTime = 0; updateHud(); }
+  syncFrameLoop();
 }
 function setPaused(value) {
   paused = value;
@@ -275,6 +282,7 @@ function setPaused(value) {
   $('autoBadge').classList.toggle('paused', value);
   $('runStatus').textContent = value ? '已暂停' : '自动弹跳中';
   previousFrame = 0;
+  syncFrameLoop();
   draw(1);
 }
 function reset(seed = engine.seed) {
@@ -331,6 +339,7 @@ $('fullscreen').addEventListener('click', toggleFullscreen);
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) $('app').classList.remove('immersive'); resize(); });
 document.addEventListener('visibilitychange', () => {
   hidden = document.hidden; previousFrame = 0;
+  syncFrameLoop();
   if (!hidden && audio.enabled && audio.context?.state === 'suspended') audio.context.resume().catch(() => {});
 });
 window.addEventListener('keydown', event => {
@@ -341,7 +350,7 @@ window.addEventListener('keydown', event => {
   if (event.code === 'Escape' && $('app').classList.contains('immersive')) toggleFullscreen();
 });
 syncSettings(); resize();
-loadAssets().then(() => requestAnimationFrame(frame)).catch(error => {
+loadAssets().then(syncFrameLoop).catch(error => {
   $('loading').replaceChildren();
   const text = document.createElement('p'); text.textContent = error.message;
   const retry = document.createElement('button'); retry.textContent = '重新加载'; retry.addEventListener('click', () => location.reload());
