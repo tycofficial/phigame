@@ -18,3 +18,11 @@ jobs:
         run: npm test
       - name: Verify website build
         run: npm run build
+      - name: Check frame scheduling in the built game
+        run: |
+          npm install --prefix "$RUNNER_TEMP/phigame-browser" --no-save --package-lock=false playwright-core@1.62.1
+          python3 -m http.server 4173 --directory dist --bind 127.0.0.1 > "$RUNNER_TEMP/phigame-http.log" 2>&1 &
+          server=$!
+          trap 'kill "$server"' EXIT
+          curl --fail --silent --retry 10 --retry-connrefused http://127.0.0.1:4173/ -o /dev/null
+          CHROME_BIN="$(command -v google-chrome)" NODE_PATH="$RUNNER_TEMP/phigame-browser/node_modules" node scripts/check-frame-loop.cjs http://127.0.0.1:4173/
